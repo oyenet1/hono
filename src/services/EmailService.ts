@@ -32,7 +32,7 @@ export class EmailService {
     } as nodemailer.TransportOptions);
 
     // Set the templates directory path
-    this.templatesDir = path.join(process.cwd(), "src/templates/emails");
+    this.templatesDir = path.join(process.cwd(), "src/views/emails");
   }
 
   /**

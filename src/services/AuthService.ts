@@ -2,7 +2,7 @@ import { sign, verify } from "hono/jwt";
 import { db } from "../config/database";
 import { eq, sql } from "drizzle-orm";
 import * as bcrypt from "bcryptjs";
-import { customers } from "../database/migrations/schema";
+import { users } from "../database/migrations/schema";
 import { env } from "../config/env";
 import { CreateCustomerDtoType, CustomerResponse } from "../types/customer";
 import { Context } from "hono";
@@ -22,7 +22,7 @@ import { ResetPasswordDtoType, SocialLoginDtoType } from "../dtos/auth-dto"; // 
 import { OAuth2Client } from "google-auth-library";
 import appleSigninAuth from "apple-signin-auth";
 import axios from "axios";
-import cloudinary from "../config/cloudinary";
+
 import { uploadAndTransformImage } from "../utils/cloudinaryUtils";
 
 const googleClient = new OAuth2Client(env("GOOGLE_CLIENT_ID"));
@@ -59,7 +59,9 @@ export class AuthService {
   async register(data: CreateCustomerDtoType, c?: Context) {
     try {
       // First, check if user already exists by email
-      const [existingUser] = await this.getUserByEmail(data.email);
+      const [existingUser] = await this.getUserByEmail(
+        data.email as unknown as string
+      );
       if (existingUser) {
         // Optionally, fetch the user in the same format as after creation
         const user = await AuthService.getUserById(existingUser.id);
@@ -81,7 +83,7 @@ export class AuthService {
       const referralCode = this._generateRandomCode(8);
 
       // Insert customer
-      const result = await db.insert(customers).values({
+      const result = await db.insert(users).values({
         firstname: data.firstname,
         lastname: data.lastname,
         phone: data.phone,
@@ -124,9 +126,9 @@ export class AuthService {
 
       // Increment token_version for this user on login
       await db
-        .update(customers)
+        .update(users)
         .set({ token_version: sql.raw("token_version + 1") })
-        .where(eq(customers.id, user.id));
+        .where(eq(users.id, user.id));
 
       // Fetch the updated user with new token_version
       const updatedUser = await AuthService.getUserById(user.id);
@@ -190,9 +192,9 @@ export class AuthService {
         const payload = await verify(token, JWT_SECRET);
         // Increment token_version for this user
         await db
-          .update(customers)
+          .update(users)
           .set({ token_version: sql.raw("token_version + 1") })
-          .where(eq(customers.id, payload.id as number));
+          .where(eq(users.id, payload.id as number));
       } else {
         console.warn(
           "No token found in cookie or Authorization header during logout."
@@ -221,9 +223,9 @@ export class AuthService {
 
       // 1. Fetch the user's current hashed password from DB
       const [dbUser] = await db
-        .select({ password: customers.password })
-        .from(customers)
-        .where(eq(customers.id, user.id))
+        .select({ password: users.password })
+        .from(users)
+        .where(eq(users.id, user.id))
         .limit(1);
 
       if (!dbUser) {
@@ -247,9 +249,9 @@ export class AuthService {
       }
 
       await db
-        .update(customers)
+        .update(users)
         .set({ password: hashedPassword })
-        .where(eq(customers.id, user.id));
+        .where(eq(users.id, user.id));
 
       return user;
     } catch (error) {
@@ -272,12 +274,12 @@ export class AuthService {
       }
 
       const update = await db
-        .update(customers)
+        .update(users)
         .set({
           longitude: data.longitude as unknown as string,
           latitude: data.latitude as unknown as string,
         })
-        .where(eq(customers.id, user.id));
+        .where(eq(users.id, user.id));
 
       const updatedUser = await AuthService.getUserById(user.id);
 
@@ -363,12 +365,12 @@ export class AuthService {
       const avatarUrl = cloudinaryResponse.secure_url;
 
       await db
-        .update(customers)
+        .update(users)
         .set({
           avatar: avatarUrl,
           updated_at: new Date().toISOString().slice(0, 19).replace("T", " "), // Update timestamp
         })
-        .where(eq(customers.id, user.id));
+        .where(eq(users.id, user.id));
 
       // Fetch updated user data
       const updatedUser = await AuthService.getUserById(user.id);
@@ -440,9 +442,9 @@ export class AuthService {
 
       // Perform the update only with the provided fields
       const updateResult = await db
-        .update(customers)
+        .update(users)
         .set(updatePayload) // Use the dynamically built payload
-        .where(eq(customers.id, user.id))
+        .where(eq(users.id, user.id))
         .limit(1);
 
       const updatedUser = await AuthService.getUserById(user.id);
@@ -465,21 +467,21 @@ export class AuthService {
     try {
       const [customer] = await db
         .select({
-          id: customers.id,
-          firstName: customers.firstname,
-          lastName: customers.lastname,
-          referralCode: customers.referral_code,
-          email: customers.email,
-          phone: customers.phone,
-          parentId: customers.parent_id,
-          avatar: customers.avatar,
-          address: customers.address,
-          latitude: customers.latitude,
-          longitude: customers.longitude,
-          tokenVersion: customers.token_version,
+          id: users.id,
+          firstName: users.firstname,
+          lastName: users.lastname,
+          referralCode: users.referral_code,
+          email: users.email,
+          phone: users.phone,
+          parentId: users.parent_id,
+          avatar: users.avatar,
+          address: users.address,
+          latitude: users.latitude,
+          longitude: users.longitude,
+          tokenVersion: users.token_version,
         })
-        .from(customers)
-        .where(eq(customers.id, Number(id)))
+        .from(users)
+        .where(eq(users.id, Number(id)))
         .limit(1);
 
       return customer || null;
@@ -508,11 +510,7 @@ export class AuthService {
   }
 
   async getUserByEmail(email: string) {
-    return await db
-      .select()
-      .from(customers)
-      .where(eq(customers.email, email))
-      .limit(1);
+    return await db.select().from(users).where(eq(users.email, email)).limit(1);
   }
 
   // Helper method to set auth cookie
@@ -628,12 +626,12 @@ export class AuthService {
 
       // Update user's password
       await db
-        .update(customers)
+        .update(users)
         .set({
           password: hashedPassword,
           token_version: sql.raw("token_version + 1"), // Invalidate existing tokens
         })
-        .where(eq(customers.id, user.id));
+        .where(eq(users.id, user.id));
 
       return {
         success: true,
