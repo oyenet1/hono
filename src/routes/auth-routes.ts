@@ -48,10 +48,8 @@ authRoutes.patch(
 );
 
 // Change route for avatar update
-authRoutes.post(
-  "/profile/avatar",
-  authMiddleware,
-  (c) => authController.updateAvatar(c) // Point to the new controller method
+authRoutes.post("/profile/avatar", authMiddleware, (c) =>
+  authController.updateAvatar(c)
 );
 
 authRoutes.post("/social-login", zValidator("json", SocialLoginDto), (c) =>
